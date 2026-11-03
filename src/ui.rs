@@ -99,22 +99,66 @@ fn side_panel(app: &App, area: Rect, buf: &mut Buffer) {
     }
     y += 1;
 
-    if app.show_net && y + 10 < area.y + area.height {
+    // below the net: the scramble while it matters, else a hint, else the
+    // last moves, then a note
+    let (label, words, colour): (&str, Vec<String>, Color) = match &app.phase {
+        Phase::Scrambling | Phase::Inspecting { .. } | Phase::Solving { .. } => ("scramble", app.scramble_text.split(' ').map(String::from).collect(), DIM),
+        _ => match &app.hint {
+            Some(h) => ("hint", h.clone(), AMBER),
+            None => ("", app.recent.iter().cloned().collect(), DIM),
+        },
+    };
+    let bottom = area.y + area.height - 4;
+    let lines = wrap(&words, w as usize);
+    // the net, unless the scramble or a hint needs the room
+    let text_rows = if label.is_empty() { 0 } else { lines.len() as u16 + 1 };
+    if app.show_net && y + 10 + text_rows <= bottom {
         net(app, buf, x, y);
         y += 10;
     }
-    if !app.recent.is_empty() && y + 2 < area.y + area.height {
-        let line: Vec<&str> = app.recent.iter().map(String::as_str).collect();
-        put(buf, x, y, &line.join(" "), Style::default().fg(DIM), w);
+    if !label.is_empty() && y < bottom {
+        put(buf, x, y, label, Style::default().fg(colour).add_modifier(Modifier::BOLD), w);
+        y += 1;
+    }
+    for line in lines {
+        if y >= bottom {
+            break;
+        }
+        put(buf, x, y, &line, Style::default().fg(colour), w);
+        y += 1;
+    }
+    if let Some((note, _)) = &app.note
+        && y < bottom
+    {
+        put(buf, x, y, note, Style::default().fg(AMBER), w);
     }
 
-    let keys = ["drag a face to turn it", "Space scramble  ? help", "Bksp undo  q quit"];
+    let keys = ["drag a face to turn it", "Space scramble  h hint", "Enter show me  ? help"];
     for (i, k) in keys.iter().enumerate() {
         let ky = area.y + area.height - keys.len() as u16 - 1 + i as u16;
         if ky > y {
             put(buf, x, ky, k, Style::default().fg(DIM), w);
         }
     }
+}
+
+/// Words into lines of at most `width` columns.
+fn wrap(words: &[String], width: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut line = String::new();
+    for w in words.iter().filter(|w| !w.is_empty()) {
+        if !line.is_empty() && line.len() + 1 + w.len() > width {
+            lines.push(std::mem::take(&mut line));
+        }
+        if !line.is_empty() {
+            line.push(' ');
+        }
+        line.push_str(w);
+    }
+    if !line.is_empty() {
+        lines.push(line);
+    }
+    lines
 }
 
 fn status_lines(app: &App, area: Rect, buf: &mut Buffer) {
@@ -213,6 +257,7 @@ fn help(area: Rect, buf: &mut Buffer) {
         "",
         "Space    scramble and start a solve",
         "Backspace  undo     Esc  stop the solve",
+        "h        a hint     Enter  show me",
         "Arrows   look around    0  look home",
         "+ -      zoom           Tab  the net",
         "n        a solved cube (practice)",

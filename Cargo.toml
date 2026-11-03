@@ -1,6 +1,6 @@
 [package]
 name = "rattys-cube"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 description = "Ratty's Cube: a 3x3 twisty cube for the terminal, drawn in 3D in half blocks, with a speedcubing timer. Rust + Ratatui"
 

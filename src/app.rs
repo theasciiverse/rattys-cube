@@ -2,12 +2,15 @@
 //! (practice, inspection, solving, solved) and the times.
 
 use std::collections::VecDeque;
+use std::sync::Arc;
+use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
 use crate::cube::{Cube, Move, scramble};
 use crate::raster::Canvas;
 use crate::rng::Rng;
 use crate::scene::{Camera, Scene, Turning};
+use crate::solver::{CubieCube, Tables};
 use crate::stats::{Penalty, Solve, Stats, fmt_time};
 use ratatui::layout::Rect;
 
@@ -15,6 +18,8 @@ use ratatui::layout::Rect;
 const TURN_SECS: f32 = 0.14;
 /// A scramble turn
 const SCRAMBLE_SECS: f32 = 0.045;
+/// A turn of "show me", slow enough to follow
+const SHOW_SECS: f32 = 0.32;
 pub const SCRAMBLE_LEN: usize = 25;
 /// WCA inspection: 15 s, then +2 until 17 s, then DNF
 const INSPECTION: f32 = 15.0;
@@ -37,6 +42,8 @@ struct Queued {
     secs: f32,
     /// a player's move (counted, undoable), not a scramble turn
     player: bool,
+    /// keeps its pace when turns pile up ("show me")
+    steady: bool,
 }
 
 pub enum Drag {
@@ -68,10 +75,24 @@ pub struct App {
     pub cube_area: Rect,
     /// output pixels are this much wider than tall
     pub y_scale: f32,
+    /// the solver's tables, once built (in the background, at start)
+    tables: Option<Arc<Tables>>,
+    tables_rx: Option<Receiver<Tables>>,
+    /// the solution shown by H, until the cube changes
+    pub hint: Option<Vec<String>>,
+    /// a short note in the panel, and when it was set
+    pub note: Option<(String, Instant)>,
 }
 
 impl App {
     pub fn new(seed: u64) -> App {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let t = Instant::now();
+            let tables = Tables::build();
+            log::info!("solver tables built in {:?}", t.elapsed());
+            let _ = tx.send(tables);
+        });
         App {
             cube: Cube::solved(),
             queue: VecDeque::new(),
@@ -91,6 +112,73 @@ impl App {
             canvas: None,
             cube_area: Rect::default(),
             y_scale: 1.0,
+            tables: None,
+            tables_rx: Some(rx),
+            hint: None,
+            note: None,
+        }
+    }
+
+    fn say(&mut self, s: &str) {
+        log::info!("note: {s}");
+        self.note = Some((s.to_string(), Instant::now()));
+    }
+
+    fn on_the_clock(&self) -> bool {
+        matches!(self.phase, Phase::Scrambling | Phase::Inspecting { .. } | Phase::Solving { .. })
+    }
+
+    /// A solution for the cube as it will be once queued turns are done.
+    fn solution(&mut self) -> Option<Vec<Move>> {
+        let Some(t) = self.tables.clone() else {
+            self.say("The solver is still warming up");
+            return None;
+        };
+        let mut cube = self.cube.clone();
+        if let Some((q, _)) = self.turning {
+            cube.apply(q.m);
+        }
+        for q in &self.queue {
+            cube.apply(q.m);
+        }
+        let c = CubieCube::from_cube(&cube)?;
+        let start = Instant::now();
+        let sol = t.solve(&c);
+        log::info!("solved for a hint in {:?}: {:?}", start.elapsed(), sol.as_ref().map(|s| s.iter().map(|m| m.name()).collect::<Vec<_>>()));
+        sol
+    }
+
+    /// H: the next moves of a solution, shown in the panel.
+    pub fn ask_hint(&mut self) {
+        if self.on_the_clock() {
+            self.say("No hints on the clock");
+            return;
+        }
+        if let Some(sol) = self.solution() {
+            if sol.is_empty() {
+                self.say("It is solved");
+            } else {
+                self.hint = Some(sol.iter().map(|m| m.name()).collect());
+            }
+        }
+    }
+
+    /// Enter: play a solution, slowly enough to follow.
+    pub fn show_me(&mut self) {
+        if self.on_the_clock() {
+            self.abort();
+        }
+        if let Some(sol) = self.solution() {
+            if sol.is_empty() {
+                self.say("It is solved");
+                return;
+            }
+            self.say(&format!("Solving in {} moves", sol.len()));
+            self.hint = None;
+            for m in sol {
+                self.history.push(m);
+                self.queue.push_back(Queued { m, secs: SHOW_SECS, player: true, steady: true });
+            }
         }
     }
 
@@ -130,8 +218,9 @@ impl App {
             self.moves += 1;
         }
         self.history.push(m);
+        self.hint = None;
         log::info!("move {} (queue {})", m.name(), self.queue.len());
-        self.queue.push_back(Queued { m, secs: TURN_SECS, player: true });
+        self.queue.push_back(Queued { m, secs: TURN_SECS, player: true, steady: false });
     }
 
     pub fn undo(&mut self) {
@@ -143,7 +232,8 @@ impl App {
             if !m.is_rotation() {
                 self.moves += 1;
             }
-            self.queue.push_back(Queued { m: m.inverse(), secs: TURN_SECS, player: true });
+            self.hint = None;
+            self.queue.push_back(Queued { m: m.inverse(), secs: TURN_SECS, player: true, steady: false });
         }
     }
 
@@ -155,12 +245,17 @@ impl App {
         self.queue.clear();
         self.turning = None;
         self.cube = Cube::solved();
-        let s = scramble(&mut self.rng, SCRAMBLE_LEN);
+        // a random-state scramble once the solver is ready, random moves before
+        let s = match &self.tables {
+            Some(t) => t.scramble(&mut self.rng),
+            None => scramble(&mut self.rng, SCRAMBLE_LEN),
+        };
         self.scramble_text = s.iter().map(|m| m.name()).collect::<Vec<_>>().join(" ");
         log::info!("scramble {}", self.scramble_text);
         for m in s {
-            self.queue.push_back(Queued { m, secs: SCRAMBLE_SECS, player: false });
+            self.queue.push_back(Queued { m, secs: SCRAMBLE_SECS, player: false, steady: true });
         }
+        self.hint = None;
         self.history.clear();
         self.moves = 0;
         self.recent.clear();
@@ -185,16 +280,26 @@ impl App {
             self.history.clear();
             self.moves = 0;
             self.recent.clear();
+            self.hint = None;
             self.phase = Phase::Practice;
         }
     }
 
     pub fn step(&mut self, dt: f32) {
+        if let Some(rx) = &self.tables_rx
+            && let Ok(t) = rx.try_recv()
+        {
+            self.tables = Some(Arc::new(t));
+            self.tables_rx = None;
+        }
+        if self.note.as_ref().is_some_and(|(_, at)| at.elapsed() > Duration::from_secs(3)) {
+            self.note = None;
+        }
         if self.turning.is_none()
             && let Some(mut q) = self.queue.pop_front()
         {
             // catch up when moves pile up behind the one turning
-            if q.player {
+            if !q.steady {
                 q.secs = TURN_SECS / (1.0 + self.queue.len() as f32);
             }
             self.turning = Some((q, 0.0));
@@ -281,7 +386,7 @@ impl App {
 
     /// How long until something on screen changes by itself.
     pub fn idle_for(&self) -> Duration {
-        if self.busy() || matches!(self.phase, Phase::Inspecting { .. } | Phase::Solving { .. }) {
+        if self.busy() || self.tables_rx.is_some() || matches!(self.phase, Phase::Inspecting { .. } | Phase::Solving { .. }) {
             Duration::from_millis(16)
         } else {
             Duration::from_millis(250)

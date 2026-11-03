@@ -3,6 +3,7 @@ mod cube;
 mod raster;
 mod rng;
 mod scene;
+mod solver;
 mod stats;
 mod ui;
 
@@ -31,6 +32,8 @@ the notation keys:
   Space         scramble and start a timed solve (15 s inspection; your
                 first turn starts the clock)
   Backspace     undo          Esc   stop the solve
+  h             a hint: the moves that solve it from here
+  Enter         show me: solve it, slowly
   Arrows        look around   0     look home    + -   zoom
   Tab           the net       n     a solved cube    ?  help    q  quit
 
@@ -168,6 +171,7 @@ fn key(app: &mut App, k: KeyEvent) {
             }
             match c {
                 ' ' => app.new_solve(),
+                'h' => app.ask_hint(),
                 'q' => app.quit = true,
                 'n' => app.reset(),
                 '?' => app.help = true,
@@ -178,6 +182,7 @@ fn key(app: &mut App, k: KeyEvent) {
             }
         }
         KeyCode::Backspace => app.undo(),
+        KeyCode::Enter => app.show_me(),
         KeyCode::Esc => app.abort(),
         KeyCode::Tab => app.show_net = !app.show_net,
         KeyCode::F(1) => app.help = true,
