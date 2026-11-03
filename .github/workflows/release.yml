@@ -9,8 +9,8 @@
 # dynamically, so the binary needs libasound2 (the manifest's system_deps).
 # They are built on Ubuntu 22.04, so they run on glibc 2.35 and newer.
 # macOS and Windows use rodio's own output (Core Audio, WASAPI).
-# The archives carry README.md and LICENSE-ratty (Orhun Parmaksız's MIT
-# notice for the parts that follow his Ratty example).
+# The archives carry README.md, LICENSE and LICENSE-ratty (Orhun
+# Parmaksız's MIT notice for the parts that follow his Ratty example).
 
 name: release
 
@@ -64,7 +64,7 @@ jobs:
         run: |
           # the binary sits at the top of the archive, where av looks for it
           mkdir -p stage dist
-          cp target/release/$BIN README.md LICENSE-ratty stage/
+          cp target/release/$BIN README.md LICENSE LICENSE-ratty stage/
           tar -czf "dist/$ID-${{ matrix.target }}.tar.gz" -C stage .
 
       - uses: actions/upload-artifact@v4
@@ -96,7 +96,7 @@ jobs:
       - name: Package
         run: |
           mkdir -p stage dist
-          cp target/${{ matrix.target }}/release/$BIN README.md LICENSE-ratty stage/
+          cp target/${{ matrix.target }}/release/$BIN README.md LICENSE LICENSE-ratty stage/
           tar -czf "dist/$ID-${{ matrix.target }}.tar.gz" -C stage .
 
       - uses: actions/upload-artifact@v4
@@ -126,7 +126,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p stage dist
-          cp target/${{ matrix.target }}/release/$BIN.exe README.md LICENSE-ratty stage/
+          cp target/${{ matrix.target }}/release/$BIN.exe README.md LICENSE LICENSE-ratty stage/
           (cd stage && 7z a -tzip "../dist/$ID-${{ matrix.target }}.zip" .)
 
       - uses: actions/upload-artifact@v4

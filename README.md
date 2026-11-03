@@ -40,6 +40,7 @@ RUST_LOG=rattys_cube=debug cargo run --release 2>rattys-cube.log
 Named after Orhun Parmaksız's Ratty (https://github.com/orhun/ratty), the
 GPU terminal whose cube example this game started from: its model of
 stickers and turns follows that example (MIT, notice in `LICENSE-ratty`).
-The drawing, the game, the timer and the solver (Herbert Kociemba's
+MIT, like the example it started from (`LICENSE`; orhun's notice in
+`LICENSE-ratty`). The drawing, the game, the timer and the solver (Herbert Kociemba's
 two-phase algorithm, written from his description at kociemba.org) are
 Asciiverse's own.

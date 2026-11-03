@@ -102,8 +102,9 @@ for 54 stickers); the Ratty protocol (one terminal only).
   played back inverted to a solve (clock started on the first turn after
   inspection, stopped on solved, 3.33 recorded as a best), help; a
   random-state scramble, Esc, a hint, show me solving it in 21 moves.
-- Licence not chosen yet (David picks); orhun's MIT notice is in
-  `LICENSE-ratty` for the parts that follow his example.
+- Licence MIT (David, 2026-11-03: follow where it came from, orhun's MIT
+  example); `LICENSE` with David's copyright, orhun's notice kept in
+  `LICENSE-ratty`.
 
 ## Next
 
