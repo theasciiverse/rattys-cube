@@ -19,7 +19,12 @@ best time and averages of 5 and 12 are kept.
 - **Enter**: show me: the cube solves itself, slowly enough to follow
 - **Arrows**, or drag the background: look around; **0**: look home;
   **+ -** or the wheel: zoom
-- **Tab**: the net beside the cube; **?**: help; **q**: quit
+- **Tab**: the net beside the cube; **F8**: sound on or off; **?**: help;
+  **q**: quit
+
+Sounds are made by the game: the click of each layer settling, the
+judge's calls at 8 and 12 seconds of inspection, a fanfare when it is
+solved. `--mute` starts with the sound off.
 
 Times are kept in `~/.local/share/rattys-cube/times`.
 

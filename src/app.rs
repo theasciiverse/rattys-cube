@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
+use crate::audio::{Audio, Sound};
 use crate::cube::{Cube, Move, scramble};
 use crate::raster::Canvas;
 use crate::rng::Rng;
@@ -82,10 +83,13 @@ pub struct App {
     pub hint: Option<Vec<String>>,
     /// a short note in the panel, and when it was set
     pub note: Option<(String, Instant)>,
+    pub audio: Audio,
+    /// inspection calls made (8 and 12 seconds)
+    calls: u8,
 }
 
 impl App {
-    pub fn new(seed: u64) -> App {
+    pub fn new(seed: u64, audio: Audio) -> App {
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
             let t = Instant::now();
@@ -116,7 +120,17 @@ impl App {
             tables_rx: Some(rx),
             hint: None,
             note: None,
+            audio,
+            calls: 0,
         }
+    }
+
+    /// F8: sound on or off.
+    pub fn toggle_sound(&mut self) {
+        self.audio.muted = !self.audio.muted;
+        log::info!("sound {}", if self.audio.muted { "off" } else { "on" });
+        self.say(if self.audio.muted { "Sound off" } else { "Sound on" });
+        self.audio.play(Sound::Toggle);
     }
 
     fn say(&mut self, s: &str) {
@@ -212,6 +226,7 @@ impl App {
                 Penalty::Ok
             };
             log::info!("solve started after {waited:.2}s of inspection, penalty {penalty:?}");
+            self.audio.play(Sound::Go);
             self.phase = Phase::Solving { since: Instant::now(), penalty };
         }
         if !m.is_rotation() {
@@ -304,6 +319,16 @@ impl App {
             }
             self.turning = Some((q, 0.0));
         }
+        // the judge's calls during inspection, at 8 and 12 seconds
+        if let Phase::Inspecting { since } = self.phase {
+            let s = since.elapsed().as_secs_f32();
+            let due = if s >= 12.0 { 2 } else if s >= 8.0 { 1 } else { 0 };
+            if due > self.calls {
+                self.calls = due;
+                log::info!("inspection call at {s:.1}s");
+                self.audio.play(Sound::Call);
+            }
+        }
         let Some((q, t)) = self.turning.as_mut() else { return };
         *t += dt;
         if *t < q.secs {
@@ -312,6 +337,7 @@ impl App {
         let q = *q;
         self.turning = None;
         self.cube.apply(q.m);
+        self.audio.play(Sound::Click { soft: !q.player });
         if q.player {
             self.recent.push_back(q.m.name());
             while self.recent.len() > 12 {
@@ -322,6 +348,7 @@ impl App {
             Phase::Scrambling if self.queue.is_empty() => {
                 log::info!("inspection");
                 self.phase = Phase::Inspecting { since: Instant::now() };
+                self.calls = 0;
             }
             Phase::Solving { since, penalty } if self.cube.is_solved() => {
                 let solve = Solve {
@@ -333,6 +360,7 @@ impl App {
                 let best = solve.result().is_some_and(|r| self.stats.best().is_none_or(|b| r < b));
                 log::info!("solved in {} ({:?}, {} moves){}", fmt_time(solve.ms), solve.penalty, solve.moves, if best { ", a new best" } else { "" });
                 self.stats.add(solve.clone());
+                self.audio.play(if best { Sound::Best } else { Sound::Solved });
                 self.phase = Phase::Solved { solve, best };
             }
             _ => {}

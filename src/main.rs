@@ -1,4 +1,5 @@
 mod app;
+mod audio;
 mod cube;
 mod raster;
 mod rng;
@@ -20,7 +21,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 const SNAPSHOT_EVERY: Duration = Duration::from_millis(500);
 
-const HELP: &str = "rattys-cube [--seed N]
+const HELP: &str = "rattys-cube [--seed N] [--mute]
 
 Ratty's Cube: a 3x3 twisty cube in the terminal, drawn in 3D, with a
 speedcubing timer. Drag a sticker with the mouse to turn its layer, or use
@@ -35,11 +36,13 @@ the notation keys:
   h             a hint: the moves that solve it from here
   Enter         show me: solve it, slowly
   Arrows        look around   0     look home    + -   zoom
-  Tab           the net       n     a solved cube    ?  help    q  quit
+  Tab           the net       n     a solved cube    F8  sound on/off
+  ?             help          q     quit
 
 Times are kept in ~/.local/share/rattys-cube/times.
 
   --seed N    fixed random seed (scrambles)
+  --mute      start with the sound off
 
 Logging: RUST_LOG=debug rattys-cube 2>rattys-cube.log
 ";
@@ -61,8 +64,10 @@ fn main() -> io::Result<()> {
         .and_then(|v| v.parse().ok())
         .unwrap_or_else(|| SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64));
 
-    let mut app = App::new(seed);
-    log::info!("start version {} seed {seed} solves {}", env!("CARGO_PKG_VERSION"), app.stats.solves.len());
+    // open audio before the alternate screen, so any ALSA chatter lands above it
+    let audio = audio::Audio::new(has("--mute"));
+    let mut app = App::new(seed, audio);
+    log::info!("start version {} seed {seed} solves {} audio {} muted {}", env!("CARGO_PKG_VERSION"), app.stats.solves.len(), app.audio.available(), app.audio.muted);
 
     let mut terminal = ratatui::init();
     let kitty = supports_keyboard_enhancement().unwrap_or(false);
@@ -186,6 +191,7 @@ fn key(app: &mut App, k: KeyEvent) {
         KeyCode::Esc => app.abort(),
         KeyCode::Tab => app.show_net = !app.show_net,
         KeyCode::F(1) => app.help = true,
+        KeyCode::F(8) => app.toggle_sound(),
         KeyCode::Home => app.cam = scene::Camera::HOME,
         KeyCode::Left => app.cam.yaw -= 0.15,
         KeyCode::Right => app.cam.yaw += 0.15,

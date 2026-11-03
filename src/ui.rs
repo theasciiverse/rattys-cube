@@ -261,6 +261,7 @@ fn help(area: Rect, buf: &mut Buffer) {
         "Arrows   look around    0  look home",
         "+ -      zoom           Tab  the net",
         "n        a solved cube (practice)",
+        "F8       sound on or off",
         "q        quit",
         "",
         "Inspection is 15 s: your first turn",

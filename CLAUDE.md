@@ -2,7 +2,7 @@
 
 Our own 3x3 cube game for the terminal, a speedcubing game: Rust and
 Ratatui, its own small 3D renderer in half blocks, runs in any terminal.
-Started 2026-11-03; 0.2.0 playable, with a solver (see Status).
+Started 2026-11-03; 0.3.0 playable, with a solver and sound (see Status).
 
 ## Name
 
@@ -62,7 +62,7 @@ for 54 stickers); the Ratty protocol (one terminal only).
 - Later: 2x2 to 5x5
 - Session logging (the Asciiverse convention)
 
-## Status (0.2.0, 2026-11-03)
+## Status (0.3.0, 2026-11-03)
 
 | File | What |
 |---|---|
@@ -72,6 +72,7 @@ for 54 stickers); the Ratty protocol (one terminal only).
 | `src/app.rs` | turns queued and animated (0.14 s, faster when they pile up), practice / scrambling / inspection / solving / solved, undo |
 | `src/stats.rs` | times in `~/.local/share/rattys-cube/times`; best, WCA ao5 and ao12 |
 | `src/solver.rs` | Kociemba's two-phase algorithm, our own code from his description (kewb, MIT, was the first choice, but running outside crates was not allowed here): cubie model, coordinates, move tables, four pruning tables by BFS, no symmetry reduction; tables in about 0.11 s and 4 MB, built in a thread at start; 100 random cubes: 19 to 23 moves (median 21), 2 ms median, 195 ms worst (`cargo test --release solver_report -- --ignored --nocapture`); random-state scrambles (a random reachable cube, at least 10 moves from solved, solved and played backwards) |
+| `src/audio.rs` | synthesised sound after 1D-Pong's (rodio): a click as each layer settles (soft for scramble turns), the inspection calls at 8 and 12 s, a blip when the clock starts, a fanfare on solving and a longer one for a best; F8 toggles, `--mute` |
 | `src/ui.rs` | the cube, a side panel (big clock, phase, times, net, last moves, keys) from 80 columns, two status lines below that, help |
 
 - Mouse: press on a sticker and drag to turn its layer (the axis along
@@ -103,9 +104,21 @@ for 54 stickers); the Ratty protocol (one terminal only).
 
 ## Next
 
-- Sound (turn clicks, the clock), a solve history page, sessions
+- A solve history page, sessions
 - 2x2 to 5x5
-- Preview cast, release workflow, catalog entry
+
+## Release
+
+- Tags `vX.Y.Z` (house versions: 1.0.0 when everything planned is in).
+  `.github/workflows/release.yml`, copied from 1D-Pong's: glibc Linux
+  x86_64 and ARM64 (Ubuntu 22.04, needs libasound2), macOS x86_64 and
+  ARM64, Windows x86_64 and ARM64; archives carry README.md and
+  LICENSE-ratty.
+- Preview `asciiverse/rattys-cube.cast` by `asciiverse/record-preview.sh`
+  (castrec, 24 s: sticker drags, a look around, keyboard turns, a scramble
+  and its inspection, a few turns on the clock, Esc, a hint, show me
+  solving it); still at 11 s, the clock running. Copy it to
+  `hub/site/casts/` after re-recording.
 
 ## Related ideas from the same Ratty examples
 
