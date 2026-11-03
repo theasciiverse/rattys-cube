@@ -1,0 +1,13 @@
+[package]
+name = "rattys-cube"
+version = "0.1.0"
+edition = "2024"
+description = "Ratty's Cube: a 3x3 twisty cube for the terminal, drawn in 3D in half blocks, with a speedcubing timer. Rust + Ratatui"
+
+[dependencies]
+ratatui = "0.30"
+log = "0.4"
+env_logger = "0.11"
+
+[profile.release]
+debug = 1
