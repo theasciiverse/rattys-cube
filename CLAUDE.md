@@ -2,7 +2,7 @@
 
 Our own 3x3 cube game for the terminal, a speedcubing game: Rust and
 Ratatui, its own small 3D renderer in half blocks, runs in any terminal.
-Started 2026-11-03; 0.3.0 playable, with a solver and sound (see Status).
+Started 2026-11-03; 0.3.1 playable, with a solver and sound (see Status).
 
 ## Name
 
@@ -62,7 +62,7 @@ for 54 stickers); the Ratty protocol (one terminal only).
 - Later: 2x2 to 5x5
 - Session logging (the Asciiverse convention)
 
-## Status (0.3.0, 2026-11-03)
+## Status (0.3.1, 2026-11-03)
 
 | File | What |
 |---|---|
@@ -76,7 +76,10 @@ for 54 stickers); the Ratty protocol (one terminal only).
 | `src/ui.rs` | the cube, a side panel (big clock, phase, times, net, last moves, keys) from 80 columns, two status lines below that, help |
 
 - Mouse: press on a sticker and drag to turn its layer (the axis along
-  the face whose turn moves the sticker most nearly the way of the drag);
+  the face whose turn moves the sticker most nearly the way of the drag,
+  counting only motion along the face: 0.3.1 fixed corner stickers, which
+  also swing toward the viewer and seen from above picked the crossing
+  layer, D' for an upward drag on the front's bottom-left corner);
   press on the background and drag to orbit; the wheel zooms.
 - Keys: lowercase clockwise, Shift the other way (R, Shift-R is R').
 - h: a hint (the whole solution from here, in the panel; not on the clock);
@@ -91,7 +94,7 @@ for 54 stickers); the Ratty protocol (one terminal only).
 - Session logging (`RUST_LOG=rattys_cube=debug`): every key and mouse
   event, moves, drags, scrambles, solve start (with inspection time and
   penalty), solved, undo, aborts, a snapshot every 500 ms.
-- 16 tests: turns, notation, scramble, depth order, picking, the drag
+- 17 tests: turns, notation, scramble, depth order, picking, the drag
   directions (R, U, M), averages, the solver's coordinates, its view of the
   cube against the sticker model move by move, 20 scrambles solved (half
   turned and sliced first), random-state scrambles.

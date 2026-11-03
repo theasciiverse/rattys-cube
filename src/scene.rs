@@ -161,8 +161,12 @@ impl Scene {
             if s.normal.get(axis) != 0 {
                 continue;
             }
-            // a +90 degree turn about `axis` moves the sticker along axis x at
-            let vel = v(axis.unit()).cross(at);
+            // a +90 degree turn about `axis` moves the sticker along the
+            // face, in the direction axis x normal (only the motion along the
+            // face: a corner sticker also swings toward or away from the
+            // viewer, which seen from above looks like up or down and would
+            // pick the wrong layer)
+            let vel = v(axis.unit()).cross(v(s.normal));
             let (sx, sy) = self.proj.screen_dir(self.view.mul(at), self.view.mul(vel));
             let sl = (sx * sx + sy * sy).sqrt();
             if sl < 1e-4 {
@@ -216,6 +220,19 @@ mod tests {
         let i = sticker(&cube, V3::new(0, 0, 1), V3::new(0, 0, 1));
         let m = scene().drag_turn(&cube, i, 0.0, 10.0).unwrap();
         assert_eq!(m.name(), "M");
+    }
+
+    #[test]
+    fn dragging_a_corner_up_turns_its_column_from_any_view() {
+        // the front's bottom-left corner, dragged up, is L' (the left column
+        // goes up), with the camera above and to the side as at the start
+        let cube = Cube::solved();
+        let sc = Scene::new(&Camera::HOME, 100, 100, 1.0);
+        let i = sticker(&cube, V3::new(-1, -1, 1), V3::new(0, 0, 1));
+        // up the screen along the face's left edge, as it is drawn
+        let up = sc.proj.screen_dir(sc.view.mul(Vec3::new(-1.0, -1.0, 1.5)), sc.view.mul(Vec3::new(0.0, 1.0, 0.0)));
+        let m = sc.drag_turn(&cube, i, up.0 * 100.0, up.1 * 100.0).unwrap();
+        assert_eq!(m.name(), "L'");
     }
 
     #[test]
